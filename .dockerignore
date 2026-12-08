@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+dist
+coverage
+src/generated
+https
+deploy
+.env
+.env.*
+*.log

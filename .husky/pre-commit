@@ -1,0 +1,4 @@
+# lotes menores: no Windows a linha de comando estoura com muitos arquivos
+npx lint-staged --max-arg-length 4000
+npm run check
+npm run test

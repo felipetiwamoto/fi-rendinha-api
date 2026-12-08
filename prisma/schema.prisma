@@ -1,0 +1,294 @@
+generator client {
+    provider            = "prisma-client"
+    output              = "../src/generated/prisma"
+    // fixo: no Docker o generate roda antes do tsconfig existir e cairia em ".ts"
+    importFileExtension = "js"
+}
+
+datasource db {
+    provider = "mysql"
+}
+
+// Login, senha e 2FA ficam na SN Auth. Aqui só o id da conta (authUserID) liga os dados ao usuário.
+
+enum OpeningModeEnum {
+    OPEN
+    CLOSED
+    SCHEDULE
+}
+
+enum FulfillmentEnum {
+    DINE_IN
+    PICKUP
+    DELIVERY
+}
+
+enum OrderStatusEnum {
+    AWAITING_APPROVAL
+    IN_PROGRESS
+    REFUSED
+    CANCELED_BY_CUSTOMER
+    CANCELED_BY_STORE
+    PREPARED
+    DELIVERED
+    FINISHED
+}
+
+enum AppointmentStatusEnum {
+    AWAITING_APPROVAL
+    CONFIRMED
+    REFUSED
+    CANCELED_BY_CUSTOMER
+    CANCELED_BY_STORE
+    COMPLETED
+    NO_SHOW
+}
+
+enum ActorEnum {
+    STORE
+    CUSTOMER
+}
+
+model Store {
+    id          String @id @default(uuid())
+    authUserID  String @unique @db.VarChar(36) // dono: conta de loja na SN Auth
+    slug        String @db.VarChar(60) // parte do nome; o link é slug + "-" + code
+    code        String @unique @db.VarChar(8) // fixo: identifica a loja no link e no QR code
+    name        String @db.VarChar(60)
+    phone       String @db.VarChar(11) // só dígitos, com DDD
+    address     Json? // DeliveryAddress: CEP, rua, número...
+    timezone    String @default("America/Sao_Paulo") @db.VarChar(60)
+    latitude    Float? // ponto da loja: origem da distância da entrega
+    longitude   Float?
+
+    menuPageTitle           String @db.VarChar(60)
+    menuPageDescription     String @db.VarChar(300)
+    servicesPageTitle       String @db.VarChar(60)
+    servicesPageDescription String @db.VarChar(300)
+
+    openingMode     OpeningModeEnum @default(SCHEDULE)
+    openingSchedule Json // WeeklySchedule: { "0": [{ "start": "08:00", "end": "12:00" }], ... }
+
+    dineInEnabled         Boolean @default(true)
+    pickupEnabled         Boolean @default(true)
+    deliveryEnabled       Boolean @default(false)
+    deliveryBaseFeeCents  Int     @default(0)
+    deliveryPerKmCents    Int     @default(0)
+    deliveryMaxDistanceKm Float   @default(5)
+
+    servicesEnabled    Boolean @default(false)
+    serviceSchedule    Json
+    serviceCapacity    Int     @default(1)
+    serviceSlotMinutes Int     @default(30)
+
+    // último número usado; incrementado com a linha travada, dentro da transação
+    orderSequence       Int @default(0)
+    appointmentSequence Int @default(0)
+
+    createdAt DateTime  @default(now())
+    updatedAt DateTime?
+
+    categories   Category[]
+    tags         Tag[]
+    products     Product[]
+    menus        Menu[]
+    services     Service[]
+    orders       Order[]
+    appointments Appointment[]
+}
+
+model CustomerProfile {
+    authUserID String @id @db.VarChar(36) // conta de cliente na SN Auth
+    name       String @db.VarChar(50)
+    phone      String @default("") @db.VarChar(11)
+
+    // endereço salvo; addressPostalCode null = sem endereço
+    addressPostalCode String? @db.Char(8)
+    addressStreet     String? @db.VarChar(120)
+    addressNumber     String? @db.VarChar(10)
+    addressComplement String? @db.VarChar(60)
+    addressDistrict   String? @db.VarChar(60)
+    addressCity       String? @db.VarChar(60)
+    addressState      String? @db.Char(2)
+
+    createdAt DateTime  @default(now())
+    updatedAt DateTime?
+}
+
+model Category {
+    id      String @id @default(uuid())
+    name    String @db.VarChar(40)
+    storeID String
+    store   Store  @relation(fields: [storeID], references: [id], onDelete: Cascade)
+
+    products ProductCategory[]
+
+    @@unique([storeID, name])
+}
+
+model Tag {
+    id      String @id @default(uuid())
+    name    String @db.VarChar(40)
+    storeID String
+    store   Store  @relation(fields: [storeID], references: [id], onDelete: Cascade)
+
+    products ProductTag[]
+
+    @@unique([storeID, name])
+}
+
+model Product {
+    id          String    @id @default(uuid())
+    name        String    @db.VarChar(80)
+    description String    @db.VarChar(500)
+    priceCents  Int
+    active      Boolean   @default(true)
+    createdAt   DateTime  @default(now())
+    updatedAt   DateTime?
+    storeID     String
+    store       Store     @relation(fields: [storeID], references: [id], onDelete: Cascade)
+
+    categories ProductCategory[]
+    tags       ProductTag[]
+    menus      MenuProduct[]
+}
+
+model ProductCategory {
+    productID  String
+    categoryID String
+    product    Product  @relation(fields: [productID], references: [id], onDelete: Cascade)
+    category   Category @relation(fields: [categoryID], references: [id], onDelete: Cascade)
+
+    @@id([productID, categoryID])
+}
+
+model ProductTag {
+    productID String
+    tagID     String
+    product   Product @relation(fields: [productID], references: [id], onDelete: Cascade)
+    tag       Tag     @relation(fields: [tagID], references: [id], onDelete: Cascade)
+
+    @@id([productID, tagID])
+}
+
+model Menu {
+    id          String  @id @default(uuid())
+    name        String  @db.VarChar(60)
+    description String  @db.VarChar(300)
+    active      Boolean @default(false) // um ativo por loja: ativar desativa os outros na mesma transação
+    storeID     String
+    store       Store   @relation(fields: [storeID], references: [id], onDelete: Cascade)
+
+    products MenuProduct[]
+}
+
+model MenuProduct {
+    menuID    String
+    productID String
+    menu      Menu    @relation(fields: [menuID], references: [id], onDelete: Cascade)
+    product   Product @relation(fields: [productID], references: [id], onDelete: Cascade)
+
+    @@id([menuID, productID])
+}
+
+model Service {
+    id              String  @id @default(uuid())
+    name            String  @db.VarChar(80)
+    description     String  @db.VarChar(500)
+    priceCents      Int
+    durationMinutes Int
+    active          Boolean @default(true)
+    storeID         String
+    store           Store   @relation(fields: [storeID], references: [id], onDelete: Cascade)
+}
+
+// Pedidos e agendamentos guardam cópias (snapshots): mudar o cadastro depois não altera o histórico.
+model Order {
+    id                 String          @id @default(uuid())
+    number             Int // sequencial por loja
+    customerAuthUserID String          @db.VarChar(36)
+    storeName          String          @db.VarChar(60)
+    storeSlug          String          @db.VarChar(60)
+    storePhone         String          @db.VarChar(11)
+    customerName       String          @db.VarChar(50)
+    customerPhone      String          @db.VarChar(11)
+    fulfillment        FulfillmentEnum
+    deliveryAddress    Json? // DeliveryAddress; null fora da entrega
+    deliveryDistanceKm Float?
+    subtotalCents      Int
+    deliveryFeeCents   Int
+    totalCents         Int
+    status             OrderStatusEnum
+    createdAt          DateTime        @default(now())
+    storeID            String
+    store              Store           @relation(fields: [storeID], references: [id], onDelete: Cascade)
+
+    items  OrderItem[]
+    events OrderStatusEvent[]
+
+    @@unique([storeID, number])
+    @@index([storeID, createdAt])
+    @@index([customerAuthUserID, createdAt])
+}
+
+model OrderItem {
+    id             String @id @default(uuid())
+    productID      String @db.VarChar(36) // sem FK: o produto pode ser apagado, o pedido não
+    name           String @db.VarChar(80)
+    description    String @db.VarChar(500)
+    unitPriceCents Int
+    quantity       Int
+    subtotalCents  Int
+    position       Int // ordem em que o cliente montou o carrinho
+    orderID        String
+    order          Order  @relation(fields: [orderID], references: [id], onDelete: Cascade)
+}
+
+model OrderStatusEvent {
+    id        String          @id @default(uuid())
+    status    OrderStatusEnum
+    actor     ActorEnum
+    actorName String          @db.VarChar(60)
+    createdAt DateTime        @default(now()) @db.DateTime(3)
+    orderID   String
+    order     Order           @relation(fields: [orderID], references: [id], onDelete: Cascade)
+}
+
+model Appointment {
+    id                     String                @id @default(uuid())
+    number                 Int // sequencial por loja
+    customerAuthUserID     String                @db.VarChar(36)
+    storeName              String                @db.VarChar(60)
+    storeSlug              String                @db.VarChar(60)
+    storePhone             String                @db.VarChar(11)
+    customerName           String                @db.VarChar(50)
+    customerPhone          String                @db.VarChar(11)
+    serviceID              String                @db.VarChar(36) // sem FK: o serviço pode ser apagado
+    serviceName            String                @db.VarChar(80)
+    serviceDescription     String                @db.VarChar(500)
+    servicePriceCents      Int
+    serviceDurationMinutes Int
+    date                   String                @db.Char(10) // "YYYY-MM-DD" no fuso da loja
+    startMinute            Int // minutos desde a meia-noite, no fuso da loja
+    endMinute              Int
+    status                 AppointmentStatusEnum
+    createdAt              DateTime              @default(now())
+    storeID                String
+    store                  Store                 @relation(fields: [storeID], references: [id], onDelete: Cascade)
+
+    events AppointmentStatusEvent[]
+
+    @@unique([storeID, number])
+    @@index([storeID, date])
+    @@index([customerAuthUserID, date])
+}
+
+model AppointmentStatusEvent {
+    id            String                @id @default(uuid())
+    status        AppointmentStatusEnum
+    actor         ActorEnum
+    actorName     String                @db.VarChar(60)
+    createdAt     DateTime              @default(now()) @db.DateTime(3)
+    appointmentID String
+    appointment   Appointment           @relation(fields: [appointmentID], references: [id], onDelete: Cascade)
+}

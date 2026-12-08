@@ -1,0 +1,26 @@
+import type { AuthPort } from '../../../ports/auth.port.js'
+import type { DatabasePort } from '../../../ports/database.port.js'
+import type { HttpRequest, HttpResponse, HttpRoute } from '../../../ports/http.port.js'
+import { StoreAuthenticateRepository } from '../authenticate/repository.js'
+import { StoreAuthenticateUseCase } from '../authenticate/usecase.js'
+import { StoreUpdateServicesPageInput } from './input.js'
+import { StoreUpdateServicesPageRepository } from './repository.js'
+import { StoreUpdateServicesPageUseCase } from './usecase.js'
+
+export class StoreUpdateServicesPageRoute implements HttpRoute {
+	readonly method = 'PUT'
+	readonly path = '/my-store/services-page'
+	private readonly authenticate: StoreAuthenticateUseCase
+	private readonly useCase: StoreUpdateServicesPageUseCase
+
+	constructor(database: DatabasePort, storeAuth: AuthPort) {
+		this.authenticate = new StoreAuthenticateUseCase(new StoreAuthenticateRepository(database), storeAuth)
+		this.useCase = new StoreUpdateServicesPageUseCase(new StoreUpdateServicesPageRepository(database))
+	}
+
+	async handle({ headers, body }: HttpRequest): Promise<HttpResponse> {
+		const store = await this.authenticate.execute(headers.authorization)
+		const input = new StoreUpdateServicesPageInput(body as never)
+		return { status: 200, body: await this.useCase.execute(store, input) }
+	}
+}
