@@ -1,15 +1,15 @@
-# Produção (VPS): banco, API e front do rendinha.
-# Espera o rendinha-web clonado ao lado desta pasta: ../rendinha-web
+# Produção (VPS): banco, API e front do fi-rendinha.
+# Espera o fi-rendinha-web clonado ao lado desta pasta: ../fi-rendinha-web
 # O HTTPS e o domínio ficam no Caddy compartilhado (~/projects/infra), pela rede "proxy".
 # Os valores vêm do .env desta pasta (modelo em deploy/.env.production.example).
 # Guia completo: deploy/README.md
 
-name: rendinha
+name: fi-rendinha
 
 services:
   mysql:
     image: mysql:8.4
-    container_name: rendinha-mysql
+    container_name: fi-rendinha-mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
@@ -30,7 +30,7 @@ services:
 
   api:
     build: .
-    container_name: rendinha-api
+    container_name: fi-rendinha-api
     restart: unless-stopped
     # só o que a API usa (sem env_file: o DB_ROOT_PASSWORD não entra no container)
     environment:
@@ -61,8 +61,8 @@ services:
       - proxy
 
   web:
-    build: ../rendinha-web
-    container_name: rendinha-web
+    build: ../fi-rendinha-web
+    container_name: fi-rendinha-web
     restart: unless-stopped
     # o nginx do front repassa /auth/store e /auth/customer para a SN Auth com a chave de cada conta
     # (o mesmo que o proxy do `vp dev` faz); a chave fica no servidor, nunca no navegador
