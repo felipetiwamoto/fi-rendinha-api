@@ -26,6 +26,7 @@ import { OrderCustomerCancelRoute } from './application/features/order/customer-
 import { OrderCustomerGetRoute } from './application/features/order/customer-get/route.js'
 import { OrderCustomerListRoute } from './application/features/order/customer-list/route.js'
 import { OrderStoreActRoute } from './application/features/order/store-act/route.js'
+import { OrderStoreGetRoute } from './application/features/order/store-get/route.js'
 import { OrderStoreListRoute } from './application/features/order/store-list/route.js'
 import { ProductCreateRoute } from './application/features/product/create/route.js'
 import { ProductListRoute } from './application/features/product/list/route.js'
@@ -145,6 +146,7 @@ export function buildApp({ database, storeAuth, customerAuth, geocoding }: Depen
 		http.route(new OrderCustomerGetRoute(database, customerAuth))
 		http.route(new OrderCustomerListRoute(database, customerAuth))
 		http.route(new OrderStoreActRoute(database, storeAuth))
+		http.route(new OrderStoreGetRoute(database, storeAuth))
 		http.route(new OrderStoreListRoute(database, storeAuth))
 
 		// Agendamentos: painel (/my-store) e cliente (/me).
