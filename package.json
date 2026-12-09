@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx --env-file=.env src/seed/index.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

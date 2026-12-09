@@ -36,6 +36,7 @@ import { PublicStoreAvailableDaysRoute } from './application/features/public-sto
 import { PublicStoreGetRoute } from './application/features/public-store/get/route.js'
 import { PublicStoreListServicesRoute } from './application/features/public-store/list-services/route.js'
 import { PublicStoreQuoteDeliveryRoute } from './application/features/public-store/quote-delivery/route.js'
+import { PublicStoreSearchRoute } from './application/features/public-store/search/route.js'
 import { ServiceCreateRoute } from './application/features/service/create/route.js'
 import { ServiceListRoute } from './application/features/service/list/route.js'
 import { ServiceRemoveRoute } from './application/features/service/remove/route.js'
@@ -100,6 +101,7 @@ export function buildApp({ database, storeAuth, customerAuth, geocoding }: Depen
 		http.route(new PublicStoreGetRoute(database))
 		http.route(new PublicStoreListServicesRoute(database))
 		http.route(new PublicStoreQuoteDeliveryRoute(database, geocoding))
+		http.route(new PublicStoreSearchRoute(database))
 
 		// Painel: dados da loja.
 		http.route(new StoreGetFulfillmentSettingsRoute(database, storeAuth))
